@@ -311,6 +311,37 @@ with tab_thermo:
             log_y = st.checkbox("Escala log en Y")
             marcadores = st.checkbox("Mostrar puntos")
 
+        st.divider()
+        st.markdown("**🏷️ Etiquetas y caption**")
+        l1, l2 = st.columns(2)
+        with l1:
+            caption_text = st.text_input(
+                "Titulo / caption del grafico", value="",
+                placeholder="Ej: Temperatura en funcion del tiempo",
+                help="Deja vacio para no mostrar titulo.",
+            )
+            caption_pos = st.radio(
+                "Posicion del caption",
+                ["Arriba izquierda", "Arriba centro", "Arriba derecha", "Debajo del grafico"],
+                index=0, horizontal=True,
+                help="'Debajo del grafico' lo muestra como texto bajo la figura.",
+            )
+        with l2:
+            lx1, lx2 = st.columns(2)
+            with lx1:
+                x_label = st.text_input("Etiqueta eje X", value="",
+                    placeholder="Ej: Tiempo", help="Deja vacio para usar el nombre de columna.")
+            with lx2:
+                x_unit = st.text_input("Unidad eje X", value="",
+                    placeholder="Ej: fs")
+            ly1, ly2 = st.columns(2)
+            with ly1:
+                y_label = st.text_input("Etiqueta eje Y", value="",
+                    placeholder="Ej: Temperatura", help="Solo para 'Un solo grafico'.")
+            with ly2:
+                y_unit = st.text_input("Unidad eje Y", value="",
+                    placeholder="Ej: K")
+
     if not y_cols:
         st.info("Elegi al menos una columna para graficar.")
         st.stop()
@@ -359,13 +390,32 @@ with tab_thermo:
             y = suave
         fig.add_scatter(x=df[x_col], y=y, mode=line_mode, name=name, row=row, col=1)
 
-    fig.update_xaxes(title_text=x_col, row=n_filas, col=1)
+    # --- Etiquetas de ejes con unidades opcionales ---
+    def _axis_label(base: str, label_override: str, unit: str) -> str:
+        name = label_override.strip() if label_override.strip() else base
+        return f"{name} [{unit.strip()}]" if unit.strip() else name
+
+    fig.update_xaxes(title_text=_axis_label(x_col, x_label, x_unit), row=n_filas, col=1)
     if n_filas == 1 and len(y_cols) == 1:
-        fig.update_yaxes(title_text=y_cols[0])
+        fig.update_yaxes(title_text=_axis_label(y_cols[0], y_label, y_unit))
     if log_y:
         fig.update_yaxes(type="log")
+
+    # --- Caption / titulo ---
+    _caption_below = caption_text.strip() and caption_pos == "Debajo del grafico"
+    if caption_text.strip() and not _caption_below:
+        _pos_map = {
+            "Arriba izquierda":  dict(x=0.01, xanchor="left"),
+            "Arriba centro":     dict(x=0.5,  xanchor="center"),
+            "Arriba derecha":    dict(x=0.99, xanchor="right"),
+        }
+        _p = _pos_map.get(caption_pos, dict(x=0.01, xanchor="left"))
+        fig.update_layout(title=dict(text=caption_text.strip(), **_p))
+
     style_figure(fig, height=max(550, 280 * n_filas))
     show_figure(fig, "lammps_thermo")
+    if _caption_below:
+        st.caption(caption_text.strip())
 
     with st.expander("📄 Datos seleccionados / descargar CSV"):
         partes = []
